@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="ms">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>AI Kewangan Islam (LLM) - Demo</title>
+  <style>
+    :root{--bg:#f6f7fb;--card:#ffffff;--accent:#065f46;--muted:#6b7280}
+    body{font-family:Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial; background:var(--bg); margin:0; display:flex; align-items:center; justify-content:center; min-height:100vh; padding:20px}
+    .app{width:100%; max-width:820px; background:var(--card); box-shadow:0 10px 30px rgba(2,6,23,0.08); border-radius:12px; overflow:hidden; display:flex; flex-direction:column}
+    header{padding:18px 22px; border-bottom:1px solid #eef2f7; display:flex; gap:12px; align-items:center}
+    header h1{font-size:18px; margin:0}
+    .chat{padding:18px; flex:1; overflow:auto; display:flex; flex-direction:column; gap:12px; background:linear-gradient(180deg, #fbfdff 0%, #ffffff 100%); min-height:300px}
+    .msg{max-width:78%; padding:12px 14px; border-radius:12px; line-height:1.45; box-shadow:0 1px 0 rgba(0,0,0,0.03)}
+    .user{align-self:flex-end; background:#dcfce7; color:#064e3b}
+    .bot{align-self:flex-start; background:#f3f4f6; color:#0f172a}
+    .controls{padding:12px; border-top:1px solid #eef2f7; display:flex; gap:8px}
+    input[type="text"]{flex:1; padding:10px 12px; border-radius:10px; border:1px solid #e6e9ef; outline:none}
+    button{background:var(--accent); color:white; border:none; padding:10px 14px; border-radius:10px; cursor:pointer}
+    .hint{font-size:13px; color:var(--muted); padding:8px 18px}
+    .small{font-size:13px; color:#374151}
+    .meta{font-size:12px; color:#6b7280}
+    .loader{display:inline-block; width:18px; height:18px; border:3px solid rgba(0,0,0,0.1); border-left-color:var(--accent); border-radius:50%; animation:spin 1s linear infinite; vertical-align:middle}
+    @keyframes spin { to { transform: rotate(360deg); } }
+  </style>
+</head>
+<body>
+  <div class="app" role="application" aria-label="AI Kewangan Islam LLM demo">
+    <header>
+      <svg width="40" height="40" viewBox="0 0 24 24" fill="none" aria-hidden><circle cx="12" cy="12" r="10" fill="#065f46"/><path d="M7 12h10M7 8h10M7 16h6" stroke="#fff" stroke-width="1.5" stroke-linecap="round"/></svg>
+      <div>
+        <h1>AI Kewangan Islam (LLM)</h1>
+        <div class="small">Versi: backend (Netlify Function) + OpenAI — jawapan luas & natural (dalam Bahasa Melayu).</div>
+      </div>
+    </header>
+
+    <div id="chat" class="chat" aria-live="polite"></div>
+
+    <div class="hint">Tip: tanya apa-apa tentang zakat, riba, pembiayaan Islam, takaful, produk bank patuh syariah, dsb.</div>
+
+    <div class="controls">
+      <input id="input" type="text" placeholder="Taip soalan kewangan Islam..." />
+      <button id="send">Hantar</button>
+    </div>
+  </div>
+
+<script>
+const chatEl = document.getElementById('chat');
+const inputEl = document.getElementById('input');
+const sendBtn = document.getElementById('send');
+
+function appendMsg(text, who='bot') {
+  const div = document.createElement('div');
+  div.className = 'msg ' + (who==='user' ? 'user' : 'bot');
+  div.textContent = text;
+  chatEl.appendChild(div);
+  chatEl.scrollTop = chatEl.scrollHeight;
+}
+
+function appendMeta(text) {
+  const d = document.createElement('div');
+  d.className = 'meta';
+  d.textContent = text;
+  chatEl.appendChild(d);
+  chatEl.scrollTop = chatEl.scrollHeight;
+}
+
+async function send() {
+  const q = inputEl.value.trim();
+  if(!q) return;
+  appendMsg(q, 'user');
+  inputEl.value = '';
+  // loader
+  const loader = document.createElement('div');
+  loader.className = 'msg bot';
+  loader.innerHTML = '<span class="loader"></span> Sedang memproses...';
+  chatEl.appendChild(loader);
+  chatEl.scrollTop = chatEl.scrollHeight;
+
+  try {
+    const res = await fetch('/.netlify/functions/ask', {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({question: q})
+    });
+    const data = await res.json();
+    loader.remove();
+    if(res.ok && data.answer) {
+      appendMsg(data.answer, 'bot');
+      if(data.note) appendMeta(data.note);
+    } else {
+      appendMsg('Maaf, terdapat masalah. Sila cuba lagi.', 'bot');
+      if(data.error) appendMeta('Error: ' + data.error);
+    }
+  } catch(err) {
+    loader.remove();
+    appendMsg('Ralat sambungan. Pastikan fungsi backend telah deploy.', 'bot');
+    appendMeta(err.message);
+  }
+}
+
+sendBtn.addEventListener('click', send);
+inputEl.addEventListener('keydown', (e)=>{ if(e.key==='Enter') send(); });
+
+// greeting
+appendMsg('Assalamualaikum, saya boleh bantu soal kewangan & perbankan Islam. Tanyakan soalan anda.', 'bot');
+</script>
+</body>
+</html>
